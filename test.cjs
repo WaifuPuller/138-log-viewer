@@ -1,0 +1,12 @@
+const test=require('node:test'), assert=require('node:assert/strict')
+const {parseLogs,filterLogs}=require('./logs.js')
+test('normalizes levels and keeps line numbers',()=>{
+ const rows=parseLogs('\n[WARNING] one\r\n{"level":"error","msg":"two"}')
+ assert.deepEqual(rows.map(r=>[r.line,r.level]),[[2,'WARN'],[3,'ERROR']])
+})
+test('literal search and level',()=>{
+ const data=parseLogs('INFO A+B\nWARN a+b')
+ assert.equal(filterLogs(data,'a+b','INFO').length,1)
+})
+test('unknown levels remain visible',()=>assert.equal(parseLogs('{"level":"custom"}')[0].level,'OTHER'))
+test('inline script parses',()=>new Function(require('fs').readFileSync('index.html','utf8').split('<script>')[1].split('</script>')[0]))
