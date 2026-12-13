@@ -16,3 +16,15 @@ The tool uses no network calls. It displays unredacted local content as text, so
 
 Run `node --test test.cjs` from this folder.
 
+
+## Inspecting a file
+
+Tab to Open log and press Enter to choose a file. The viewer highlights the first literal match on each visible line. Choose a severity to narrow those results further. Paging reuses the current matches. Reset returns to the first page of the current file, while Example discards the loaded data and reloads the synthetic rows.
+
+A read error leaves the previous log on screen. Check the displayed filename before interpreting results. For invalid encodings, convert a copy to UTF-8. The viewer rejects files containing a NUL and keeps the entire parsed log in memory. Very large numbers of short lines can slow the browser.
+
+<details>
+<summary>Mobile layout with synthetic log lines</summary>
+
+![Log viewer showing five color-coded entries and the file and filter controls](mobile.png)
+</details>

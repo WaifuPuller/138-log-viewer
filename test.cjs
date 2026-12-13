@@ -10,3 +10,12 @@ test('literal search and level',()=>{
 })
 test('unknown levels remain visible',()=>assert.equal(parseLogs('{"level":"custom"}')[0].level,'OTHER'))
 test('inline script parses',()=>new Function(require('fs').readFileSync('index.html','utf8').split('<script>')[1].split('</script>')[0]))
+test('malformed structured levels cannot break parsing',()=>{
+ const rows=parseLogs('{"level":{"toString":null}}\r{"severity":" WARNING "}\r\n\rINFO OK')
+ assert.deepEqual(rows.map(r=>[r.level,r.line]),[['OTHER',1],['WARN',2],['INFO',4]])
+})
+test('literal markup and mixed case',()=>{
+ const rows=parseLogs('DEBUG <tag>\nERROR <TAG>')
+ assert.equal(filterLogs(rows,'<tag>','ALL').length,2)
+ assert.equal(filterLogs(rows,'[','ALL').length,0)
+})

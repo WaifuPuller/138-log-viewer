@@ -10,17 +10,32 @@ article{display:grid;grid-template-columns:55px 75px 1fr;gap:6px;padding:12px;bo
 article:hover{background:#1b2332}span{color:#8795ad}code{overflow-wrap:anywhere;white-space:pre-wrap}
 .ERROR,.FATAL{color:#ff9188}.INFO{color:#78dcbe}.WARN{color:#ffce77}.DEBUG,.TRACE{color:#aeb6ff}
 footer{justify-content:space-between}
+#open{color:#102d26;background:#99e7c3;font-weight:600}
+:focus-visible{outline:3px solid #ffce77;outline-offset:3px}
+#source{overflow-wrap:anywhere}#error{color:#ffaaa0}
+#query{width:0;flex:1 1 240px}mark{background:#ffe290;color:#151922;border-radius:2px}
+article{grid-template-columns:7ch 7ch minmax(0,1fr)}
+section:empty{padding:16px}
+@media(max-width:550px){main{padding:16px}h1{font-size:26px;margin:8px 0}
+header nav{width:100%}header button,#level{flex:1}#query{flex-basis:100%}
+article{grid-template-columns:7ch 1fr;gap:3px}code{grid-column:1/-1}
+footer{gap:6px}footer button{padding:10px}section{height:48vh}}
 </style>
-<main><header><h1>Log viewer</h1><nav><button id="demo">Example</button><label>Open log<input hidden type="file" id="file"></label></nav></header>
-<p id="source"></p>
+<main><header><h1>Log viewer</h1><nav><button id="demo">Example</button><button id="open">Open log</button><input hidden type="file" id="file"></nav></header>
+<p id="source"></p><div id="error" role="alert"></div>
 <nav><input id="query" type="search" placeholder="Search message or time" aria-label="Search"><select id="level" aria-label="Level"><option>ALL</option></select><button id="clear">Reset</button></nav>
-<section aria-label="Log rows"></section>
+<section tabindex="0" aria-label="Log rows"></section>
 <footer><button id="prev">Previous</button><output aria-live="polite"></output><button id="next">Next</button></footer></main>
 <script src="logs.js"></script><script>
 const $=s=>document.querySelector(s)
-let rows=[],page=0
+let rows=[],page=0,found=[],generation=0
+function filter(){
+ page=0
+ found=filterLogs(rows,$('#query').value,$('#level').value)
+ render()
+}
 function render(){
- const found=filterLogs(rows,$('#query').value,$('#level').value)
+ const needle=$('#query').value.toLowerCase()
  const start=page*100, end=Math.min(start+100,found.length), list=$('section')
  list.replaceChildren()
  for(const r of found.slice(start,end)){
@@ -28,28 +43,49 @@ function render(){
   for(const [tag,text] of [['span',r.line],['b',r.level],['code',r.raw]]){
    const cell=document.createElement(tag);cell.textContent=text
    if(tag==='b')cell.className=r.level
+   if(tag==='code' && needle){
+    const offset=text.toLowerCase().indexOf(needle)
+    if(offset>=0 && text.slice(offset,offset+needle.length).toLowerCase()===needle){
+     const mark=document.createElement('mark')
+     mark.textContent=text.slice(offset,offset+needle.length)
+     cell.replaceChildren(text.slice(0,offset),mark,text.slice(offset+needle.length))
+    }
+   }
    el.append(cell)
   }
   list.append(el)
  }
- if(!found.length)list.textContent='No matching rows. Try clearing filters.'
+ if(!found.length)list.textContent=rows.length?'No matching rows. Try clearing filters.':'This file has no log entries.'
  list.scrollTop=0
  $('output').textContent=found.length?(start+1)+'–'+end+' of '+found.length:'0 matches'
  $('#prev').disabled=page===0;$('#next').disabled=end>=found.length
 }
-function reset(){$('#query').value='';$('#level').value='ALL';page=0;render()}
+function reset(){$('#query').value='';$('#level').value='ALL';filter()}
 function load(text,name){
+ generation++;$('#error').textContent=''
  rows=parseLogs(text);$('#source').textContent=name+' · '+rows.length+' rows · processed locally'
  const levels=$('#level');levels.replaceChildren(new Option('All levels','ALL'))
- for(const l of new Set(rows.map(r=>r.level)))levels.add(new Option(l+' ('+rows.filter(r=>r.level===l).length+')',l))
+ const counts=new Map()
+ for(const row of rows)counts.set(row.level,(counts.get(row.level)||0)+1)
+ for(const [level,n] of counts)levels.add(new Option(level+' ('+n+')',level))
  reset()
 }
+$('#open').onclick=()=>$('#file').click()
 $('#file').onchange=async e=>{
  const file=e.target.files[0];if(!file)return
- if(file.size>20000000){alert('Choose a file under 20 MB');return}
- load(await file.text(),file.name)
+ e.target.value=''
+ const id=++generation
+ if(file.size>20000000){$('#error').textContent='Choose a file up to 20 MB.';return}
+ try{
+  const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+  if(id!==generation)return
+  if(text.includes('\0'))throw Error()
+  load(text,file.name)
+ }catch{
+  if(id===generation)$('#error').textContent='Could not open this file. Choose a UTF-8 text log.'
+ }
 }
-$('#query').oninput=$('#level').onchange=()=>{page=0;render()}
+$('#query').oninput=$('#level').onchange=filter
 $('#prev').onclick=()=>{page--;render()};$('#next').onclick=()=>{page++;render()}
 $('#clear').onclick=reset
 $('#demo').onclick=()=>load(['09:41:02 INFO Worker started','09:41:03 DEBUG Loading profile','09:41:05 WARN Cache expired','09:41:06 ERROR Retry scheduled','09:41:10 INFO Queue drained'].join('\n'),'Synthetic example')
